@@ -1,8 +1,7 @@
 # Markov state modelling of pentapeptide conformational dynamics
 
-**Takeshi Kobayashi, PhD — December 2026**
-
 A computational biophysics portfolio project using a public benchmark dataset of 25 independent 500 ns pentapeptide MD trajectories (12.5 μs aggregate sampling). The aim was to develop and critically evaluate a transferable Markov state model (MSM) workflow.
+Developed a molecular dynamics analysis workflow for constructing and evaluating Markov state models using 12.5 μs of pentapeptide simulation data. The workflow includes VAMP-2-based feature selection, time-lagged independent component analysis, reversible MSM estimation, PCCA+ coarse-graining, independent validation, bootstrap uncertainty analysis, free-energy calculations, mean first passage times and transition path theory. The resulting macrostates were characterised in terms of residue-specific backbone conformations.
 
 ![Joint torsional conformations](figures/figure_20.png)
 
