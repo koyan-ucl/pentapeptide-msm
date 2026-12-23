@@ -1,0 +1,23 @@
+# Raw MD data, numerical caches and local environments
+data/
+features_v1/
+**/.ipynb_checkpoints/
+**/__pycache__/
+.venv/
+.env
+*.xtc
+*.trr
+*.tpr
+*.edr
+*.npz
+*.pkl
+
+# LaTeX temporary files (retain the compiled PDF)
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.xdv

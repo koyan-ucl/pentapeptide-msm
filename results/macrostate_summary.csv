@@ -1,0 +1,5 @@
+macrostate,hard_microstates,equilibrium_population_percent,relative_free_energy_kj_mol_approx,dominant_phi_pattern_LEU2_ALA3_LEU4,conditional_pattern_percent
+0,1,0.45,13.4,++-,100.0
+1,6,1.64,10.1,-+-,97.2
+2,5,2.07,9.6,--+,99.8
+3,63,95.85,0.0,---,97.8

@@ -1,0 +1,5 @@
+test_trajectory,state_0_frames,state_1_frames,state_2_frames,state_3_frames
+pentapeptide-01-500ns-impl-solv.xtc,0,91,53,4857
+pentapeptide-08-500ns-impl-solv.xtc,0,1,52,4948
+pentapeptide-13-500ns-impl-solv.xtc,0,0,84,4917
+pentapeptide-22-500ns-impl-solv.xtc,94,0,9,4898

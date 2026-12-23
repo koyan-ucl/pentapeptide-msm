@@ -1,0 +1,314 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=19mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{graphicx,amsmath,amssymb,booktabs,array,xcolor,hyperref}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{fancyhdr}
+\definecolor{navy}{HTML}{173349}
+\definecolor{teal}{HTML}{177C80}
+\definecolor{muted}{HTML}{566A73}
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=teal,citecolor=teal}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted} TAKESHI KOBAYASHI}
+\fancyhead[R]{\small\color{muted} PENTAPEPTIDE MSM}
+\fancyfoot[L]{\small\color{muted} Research portfolio \;|\; December 2026}
+\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0pt}
+\newcommand{\stage}[2]{\clearpage\noindent{\small\bfseries\color{teal} #1}\par\vspace{3pt}{\LARGE\bfseries\color{navy} #2}\par\vspace{5pt}}
+\newcommand{\lead}[1]{\textbf{\color{navy}#1}\par}
+\newcommand{\captext}[1]{\par\smallskip{\small\color{muted}#1}\par}
+\newcommand{\plot}[3]{\begin{center}\includegraphics[width=#2\textwidth,height=#3\textheight,keepaspectratio]{figures/figure_#1.png}\end{center}\vspace{-6pt}}
+\newcommand{\limit}[1]{\par\smallskip\textbf{Limitation.} #1\par}
+\newcommand{\interp}[1]{\par\smallskip\textbf{Interpretation.} #1\par}
+\begin{document}
+\thispagestyle{empty}
+{\small\bfseries\color{teal} COMPUTATIONAL BIOPHYSICS \; / \; RESEARCH PORTFOLIO}\par\vspace{6mm}
+{\Huge\bfseries\color{navy} Markov state modelling of pentapeptide conformational dynamics}\par\vspace{3mm}
+{\Large Feature selection, kinetic validation and molecular interpretation}\par\vspace{3mm}
+{\large Takeshi Kobayashi, PhD}\par
+December 2026\par\vspace{3mm}
+\hrule\vspace{6mm}
+\begin{tabular}{@{}p{0.29\textwidth}p{0.31\textwidth}p{0.31\textwidth}@{}}
+{\LARGE\bfseries\color{teal} 12.5 $\mu$s} & {\LARGE\bfseries\color{teal} 75} & {\LARGE\bfseries\color{teal} 4}\\
+aggregate MD sampling & microstates & hard macrostates
+\end{tabular}\par\vspace{3mm}
+\lead{Research question}
+Can a kinetic model learned from independent MD trajectories recover physically meaningful conformational states and quantify their relative stability, relaxation and transition pathways?
+\lead{Main result}
+The final reversible MSM at a 1 ns lag identifies four interpretable macrostates. The dominant state has an estimated equilibrium population of 95.85\%. Joint backbone torsion distributions strongly distinguish the states: the most frequent sign combinations of $\phi$ for LEU2, ALA3 and LEU4 are $(+,+,-)$, $(-,+,-)$, $(-,-,+)$ and $(-,-,-)$, respectively.
+\plot{20}{0.82}{0.21}
+\captext{Joint torsional conformations within each of the four final macrostates (MSM reweighted conditional probabilities).}
+\lead{What the validation shows}
+Trajectory-level holdout tests support persistence of the dominant state, but show appreciable discrepancies for rare states. The slowest relaxation process and rare-state first-passage estimates carry substantial uncertainty. This is a benchmark workflow for computational biophysics, not a fully converged protein-folding model or a claim of experimental agreement.
+\medskip
+{\small\color{muted} Dataset: mdshare pentapeptide benchmark [1,2]. Figures: original Jupyter analysis outputs supplied by the author. Numerical values quoted from tables or read approximately from plots; no raw trajectories or notebook were rerun in preparing this report.}
+\stage{01 / DATA AND DESIGN}{Independent trajectories and leakage control}
+\lead{Simulation dataset}
+The public mdshare pentapeptide dataset contains 25 independent 500 ns GROMACS trajectories generated with Langevin dynamics, GBSA implicit solvent and a temperature of 300 K. Coordinates were saved every 100 ps (2 fs integration step) [1,2]. This provides 12.5 $\mu$s of aggregate simulation time, with 5,001 snapshots per complete trajectory including endpoints.
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Partition & Trajectories & Simulation ($\mu$s) & Frames (nominal)\\
+\midrule
+Training & 17 & 8.5 & 85,017\\
+Validation & 4 & 2.0 & 20,004\\
+Test & 4 & 2.0 & 20,004\\
+\bottomrule
+\end{tabular}
+\end{center}
+A fixed trajectory-level random split (seed 42) was recorded. Features, tICA transformation, cluster centres and transition probabilities were fitted using training trajectories. Validation data informed representation/model choices; the four test trajectories were retained for a final diagnostic. Lagged pairs were counted within each trajectory, not across independent trajectories.
+\lead{Analysis workflow}
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item Extract periodic backbone torsions, backbone distances and aligned Cartesian coordinates.
+\item Compare feature sets and kinetic dimension through VAMP-2 on training and validation data.
+\item Fit tICA and k-means on training data; estimate reversible MSMs from transition counts.
+\item Examine implied timescales, connectedness, PCCA+ and CK predictions; revise state resolution.
+\item Quantify uncertainty by resampling training trajectories and evaluate held-out test trajectories.
+\item Estimate macrostate free energies, mean first passage times, reactive pathways and structures.
+\end{enumerate}
+\lead{Scope of inference}
+The trajectories were generated by the dataset providers. The contribution of this project is the Python analysis and diagnostic workflow, using MDAnalysis, Deeptime, scikit-learn, NumPy, pandas and Matplotlib.
+\limit{Aggregate simulation time alone does not guarantee independent transitions. The effective number of kinetic events is much smaller than the number of frames. The implicit-solvent simulation dynamics are model specific; their time constants should not be assumed to match experimental kinetics.}
+\stage{02 / FEATURE SELECTION}{Backbone torsions retain the slow dynamics}
+\lead{Candidate representations}
+Periodic $\phi$ and $\psi$ angles were mapped to $(\sin\theta,\cos\theta)$ to avoid discontinuity at $\pm180^\circ$. Backbone distances provide rotation/translation invariant information. Aligned Cartesian coordinates retain geometry but may be more sensitive to alignment.
+\begin{center}
+\includegraphics[width=0.48\textwidth,height=0.30\textheight,keepaspectratio]{figures/figure_01.png}
+\end{center}
+\captext{Figure 1. ALA3 Ramachandran distribution: multiple backbone basins motivate a periodic torsion representation.}
+\plot{02}{1}{0.30}
+\captext{Figure 2. Training and validation VAMP-2 scores for the candidate feature types at matched lag times.}
+The VAMP-2 score is the squared sum of retained singular values of the estimated whitened, time-lagged operator, $\mathcal{R}_2=\sum_{k=1}^{m}\sigma_k^2$ [3,4].
+\interp{Backbone torsions produce the highest scores at each tested lag in both partitions. Their training/validation agreement indicates useful generalisation in this representation.}
+\limit{Compare VAMP-2 scores at the same lag and retained dimension. The score naturally depends on lag and dimension; the highest value at the shortest lag does not establish the optimal MSM lag or guarantee kinetic accuracy.}
+\stage{03 / KINETIC DIMENSION}{Retaining four time-lagged components}
+\plot{03}{1}{0.30}
+\captext{Figure 3. VAMP-2 as a function of kinetic dimension and lag. At 0.5 ns, the score largely saturates at four components.}
+\lead{Time-lagged independent component analysis}
+For approximately reversible equilibrium dynamics, tICA solves a generalised eigenproblem using time-lagged and instantaneous feature covariance matrices, $C_{\tau}v_i=\lambda_i C_0v_i$ [4,5]. Four tICs were retained using a tICA lag of 0.5 ns (five frames), with kinetic-map scaling. The fitted training transformation was used for the validation trajectories.
+\plot{04}{1}{0.29}
+\captext{Figure 4. Probability distributions projected on tIC 1 and 2. The feature transformation is identical for the two partitions.}
+\interp{The major basins recur in both datasets. Some high-tIC regions appear only or much less frequently in validation, indicating poor sampling of rare conformations. Dimension selection is a compromise between representing slow processes and estimator variance.}
+\limit{The displayed 2D projection omits two retained tICs; visual separation does not by itself demonstrate a metastable state. The tICA lag controls representation, not the final MSM lag.}
+\stage{04 / DISCRETISATION}{Microstates and reversible transition matrices}
+\begin{center}
+\includegraphics[width=0.49\textwidth,height=0.35\textheight,keepaspectratio]{figures/figure_05.png}\hfill
+\includegraphics[width=0.48\textwidth,height=0.35\textheight,keepaspectratio]{figures/figure_06.png}
+\end{center}
+\captext{Figures 5--6. K-means centres projected onto tICs 1 and 2 (left); preliminary reversible transition matrix at a 0.5 ns lag (right).}
+Seventy-five k-means microstates were fitted in the four-dimensional kinetic space using training data sampled every fifth frame for clustering. All available frames were then assigned to their nearest cluster. Separate discrete trajectories preserve the original simulation boundaries.
+\lead{Reversible MSM}
+At lag $\tau$, count transitions from microstate $i$ at time $t$ to $j$ at $t+\tau$. Fit a row-stochastic transition matrix $P(\tau)$ under detailed balance, using maximum likelihood [4,6]:
+\[
+\sum_j P_{ij}=1,\quad \boldsymbol\pi P=\boldsymbol\pi,\quad
+\pi_iP_{ij}=\pi_jP_{ji}.
+\]
+The final model at 1 ns retained all 75 microstates in one connected set.
+\interp{The microstate partition resolves major conformational basins and supports an equilibrium stationary distribution. Reversibility enforces physical equilibrium flux balance, simplifying thermodynamic and kinetic interpretation.}
+\limit{Connectedness is necessary for global equilibrium estimates but does not imply adequate sampling of every connection. The provisional matrix pictured above is at 0.5 ns, not the 1 ns final model. The chosen number of clusters remains a modelling parameter rather than a proven unique optimum; systematic cluster-number sensitivity is still needed.}
+\stage{05 / LAG SELECTION}{Slow implied timescales approach a plateau}
+\plot{07}{0.88}{0.47}
+\captext{Figure 7. Implied timescales for six relaxation processes. The dotted marker denotes the preliminary 0.5 ns MSM lag; the final lag is 1 ns. The dashed line shows $t=\tau$.}
+For a nontrivial eigenvalue $\lambda_k(\tau)$ of the fitted matrix,
+\[
+t_k(\tau)=-\frac{\tau}{\ln|\lambda_k(\tau)|}.
+\]
+Lag-independent implied timescales are expected when the slow dynamics are adequately described by the Markov approximation [6]. The plotted slow modes vary less at intermediate lags than the fast modes. At 1 ns the four slowest point estimates are approximately 10, 6.3, 4.5 and 2.4 ns.
+\interp{A 1 ns lag was retained as a practical compromise: the leading processes are more stable than at shorter lags, while faster dynamics remain more distinguishable than at long lags.}
+\limit{The slowest mode still changes with lag and fluctuates at the longest lags. There is no complete convergence proof; modes close to or below the lag cannot be resolved reliably. A plateau and a connected graph should be supplemented by an independent CK test and uncertainty analysis.}
+\stage{06 / MACROSTATE SELECTION}{Why the five-state model was reduced}
+\begin{center}
+\includegraphics[width=0.49\textwidth,height=0.33\textheight,keepaspectratio]{figures/figure_08.png}\hfill
+\includegraphics[width=0.48\textwidth,height=0.33\textheight,keepaspectratio]{figures/figure_10.png}
+\end{center}
+\captext{Figures 8 and 10. Preliminary five-state PCCA+ solution (left) and per-trajectory hard state counts (right). State 2 had no hard-assigned microstates or frames. The red line separates training from validation trajectories.}
+PCCA+ groups microstates using the slow eigenvectors of the MSM and produces fuzzy memberships. A hard assignment was made using the largest membership of each microstate. The original 5-state solution contained a state with maximum membership $\approx0.365$, fuzzy population $\approx1.91\%$, but zero hard-assigned microstates. Another rare state was absent from the validation trajectories.
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+PCCA+ choice & Empty hard states & Interpretation\\
+\midrule
+3 & 0 & Combines some distinct basins\\
+4 & 0 & Retained state-level model\\
+5 & 1 & Poorly resolved extra state\\
+\bottomrule
+\end{tabular}
+\end{center}
+\lead{Final hard-state stationary populations}
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Macrostate & 0 & 1 & 2 & 3\\
+\midrule
+Microstates & 1 & 6 & 5 & 63\\
+Population (\%) & 0.45 & 1.64 & 2.07 & 95.85\\
+\bottomrule
+\end{tabular}
+\end{center}
+\interp{Four states provide a readable hard partition with nonempty groups. This resolves the pathological hard assignment in the five-state model and later corresponds to distinct backbone torsion combinations.}
+\limit{PCCA+ memberships are fuzzy, whereas all quoted final populations and structural classes use hard assignments. This is a pragmatic reduction, not proof that exactly four metastable processes exist. State labels change between the preliminary and final models.}
+\stage{07 / PRELIMINARY CK TEST}{Identifying undersampled states before testing}
+\plot{09a}{0.95}{0.63}
+\captext{Figure 9. Preliminary five-state CK comparisons. Training (blue) and validation (orange) estimates are shown against their respective model/MD comparisons. Empty rows correspond to absent origin data.}
+For a Markovian discretisation, propagating the fitted transition matrix by $n$ lag steps should approximate dynamics at the longer interval: $P(n\tau)\approx P(\tau)^n$ [6]. The preliminary diagnostic compared state-to-state probabilities against direct trajectory estimates.
+\interp{The dominant state's persistence was relatively well represented, while rare-state decay and destination probabilities showed larger discrepancies. The missing state 2 and absent validation origin state 0 reinforced the need to revise the macrostate partition.}
+\limit{A blank row is missing evidence, not a probability of zero. This figure refers only to the exploratory five-state partition, and must not be read as a validation plot for the final four-state model.}
+\stage{08 / UNCERTAINTY}{Bootstrap reveals uncertainty in the slowest mode}
+\plot{11}{1}{0.35}
+\captext{Figure 11. Trajectory-level bootstrap of the four-state hard populations and the leading four implied timescales. Medians and empirical 95\% intervals are calculated from successful replicates; original populations are indicated by red crosses.}
+Whole training trajectories were resampled with replacement, using the fixed learned discretisation and hard macrostate assignments. Of 100 bootstrap samples, 94 produced the required connected model and six failed. The intervals are therefore conditional on successful fits.
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Relaxation process & Median (ns) & Approx. 95\% interval (ns)\\
+\midrule
+1 & 9.0 & 4.6--20.1\\
+2 & 5.8 & 3.6--8.3\\
+3 & 4.3 & 2.4--6.0\\
+4 & 2.3 & 2.0--2.8\\
+\bottomrule
+\end{tabular}
+\end{center}
+\interp{The dominant equilibrium population is stable across successful samples; the rarest macrostate and slowest mode are much less precise. Long trajectories contribute correlated sequences, so resampling trajectories rather than frames preserves their internal temporal structure.}
+\limit{The six failed fits are informative signs of sparse connections, and dropping them can make uncertainty appear smaller. These intervals reflect trajectory sampling conditional on a fixed tICA/clustering/partition, not the full model-selection uncertainty. Values above are estimated from the plotted intervals.}
+\stage{09 / INDEPENDENT TEST}{Held-out trajectories show the limits of the model}
+\plot{12}{0.95}{0.60}
+\captext{Figure 12. Final four-state CK comparison against four independent MD trajectories. Curves are fixed training MSM predictions; points are direct empirical probabilities, up to 20 ns.}
+For each origin macrostate, the same empirical microstate-origin distribution was used to initialise the model prediction and to calculate the direct test probabilities at each interval. This reduces bias from comparing different initial ensembles.
+\interp{State 3 stays populated in both prediction and observation. Rare states 0--2 generally reach state 3 faster in the held-out trajectories than predicted. The model also predicts minor channels not visibly sampled in this test set.}
+\limit{Good agreement for a state containing almost all frames is a relatively easy test. Rare-state rows may be dominated by a few correlated visits; observed zeros do not imply impossible transitions. These results do not justify a claim of quantitatively validated rare-state kinetics. The test set should remain frozen rather than be reused for model tuning.}
+\stage{10 / TEST COVERAGE}{Coverage and error explain the CK discrepancies}
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Test trajectory ID & State 0 & State 1 & State 2 & State 3\\
+\midrule
+01 & 0 & 91 & 53 & 4,857\\
+08 & 0 & 1 & 52 & 4,948\\
+13 & 0 & 0 & 84 & 4,917\\
+22 & 94 & 0 & 9 & 4,898\\
+\midrule
+Frames & 94 & 92 & 198 & 19,620\\
+Trajectories visiting & 1 & 2 & 4 & 4\\
+\bottomrule
+\end{tabular}
+\end{center}
+\plot{13}{0.88}{0.40}
+\captext{Figure 13. Total variation distance between MSM-predicted and test empirical macrostate probability vectors for each origin state.}
+For state $a$ and time $t$, the plotted total variation distance is
+\[
+d_{\mathrm{TV}}^{(a)}(t)=\frac12\sum_b\left|p_{ab}^{\mathrm{MSM}}(t)-p_{ab}^{\mathrm{MD}}(t)\right|.
+\]
+\interp{Peak discrepancies are approximately 0.45, 0.19, 0.29 and 0.02 for origins 0, 1, 2 and 3. State 0 is visited in a single test trajectory, while state 3 accounts for 98.08\% of test frames. This explains why confidence in the rare-state diagnostic remains limited.}
+\limit{The table shows frames, not independent transitions. Uncertainty intervals for held-out CK probabilities were not computed. More trajectories with repeated transitions among rare states are needed to distinguish sampling noise from residual memory/model bias.}
+\stage{11 / THERMODYNAMICS}{The dominant basin is energetically favoured}
+\plot{14}{1}{0.34}
+\captext{Figure 14. MSM-reweighted free-energy landscape in the first two tICs (left) and relative macrostate free energies with bootstrap intervals (right).}
+For hard macrostate $A$, its population is $\pi_A=\sum_{i\in A}\pi_i$ and the relative free energy referenced to state 3 is
+\[
+\Delta G_A=-RT\ln\left(\frac{\pi_A}{\pi_3}\right).
+\]
+For the 2D histogram, each training frame assigned to microstate $i$ was weighted by $w=\pi_i/N_i$, where $N_i$ is the count of training frames in that microstate. The histogram was mapped to $-RT\ln p$ and shifted to its minimum. This reweighting assumes within-microstate sampling is representative.
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Macrostate & Equilibrium population (\%) & $\Delta G$ (kJ/mol)\\
+\midrule
+0 & 0.45 & $\approx13.4$\\
+1 & 1.64 & $\approx10.1$\\
+2 & 2.07 & $\approx9.6$\\
+3 & 95.85 & 0 (reference)\\
+\bottomrule
+\end{tabular}
+\end{center}
+\interp{States 1 and 2 have similar relative free energies, whereas state 0 is least populated and has a much wider estimated free-energy interval. A dominant basin can coexist with several short-lived metastable conformations.}
+\limit{The landscape is projected and bin-size dependent; empty bins are unsampled, not infinite barriers. These are equilibrium basin free-energy differences, not activation barriers, and are conditional on the simulation force field, solvent model and fitted MSM.}
+\stage{12 / KINETICS}{First-passage times span nanoseconds to microseconds}
+\plot{15}{0.84}{0.46}
+\captext{Figure 15. Mean first passage time (MFPT, ns) between hard macrostates, calculated from the final microstate MSM. Diagonal entries are omitted.}
+For a target set $B$, the discrete-time mean hitting time satisfies
+\[
+m_i=\tau+\sum_{j\notin B}P_{ij}m_j\quad (i\notin B),\qquad m_i=0\ (i\in B).
+\]
+The reported MFPT uses the stationary distribution conditioned on the origin set to average microstate hitting times. This is a first-passage calculation on the microstate network, not a rate obtained by fitting an exponential to a macrostate survival curve.
+\interp{The MFPTs from rare states 0, 1, 2 to state 3 are 11.87, 5.71 and 7.03 ns. The reverse MFPTs are much longer: 2297.83, 308.19 and 323.69 ns, respectively. This asymmetry is compatible with the equilibrium populations.}
+\limit{Long MFPT estimates can exceed the duration of a single trajectory, and rare-event sampling is the key limitation. No bootstrap MFPT confidence intervals were available in the supplied results. Relaxation times and MFPTs quantify different phenomena and should not be equated.}
+\stage{13 / TRANSITION PATH THEORY}{State 3 mediates the transition from 0 to 2}
+\begin{center}
+\includegraphics[width=0.48\textwidth,height=0.34\textheight,keepaspectratio]{figures/figure_16.png}\hfill
+\includegraphics[width=0.50\textwidth,height=0.34\textheight,keepaspectratio]{figures/figure_17.png}
+\end{center}
+\captext{Figures 16--17. Forward committor probabilities for the transition from macrostate 0 to 2, and dominant pathway fractions.}
+TPT uses the forward committor $q_i^+$, the probability of reaching target B before source A from microstate $i$. For intermediate states $q_i^+=\sum_jP_{ij}q_j^+$; boundary values are 0 in A and 1 in B. For the reversible MSM $q_i^-=1-q_i^+$. The gross and net directed fluxes per lag step are [7]
+\[
+f_{ij}=\pi_iq_i^-P_{ij}q_j^+,\qquad f_{ij}^{+}=\max(f_{ij}-f_{ji},0)\quad (i\ne j).
+\]
+Decompose the net microstate flux into pathways accounting for approximately 90\% of total flux, map each path to hard macrostate labels, and remove consecutive repeated labels.
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Macrostate pathway & Approx. fraction of total flux\\
+\midrule
+$0\to3\to2$ & 64\%\\
+$0\to1\to3\to2$ & 23.5\%\\
+$0\to1\to2$ & 2.3\%\\
+Other displayed pathway & negligible\\
+\bottomrule
+\end{tabular}
+\end{center}
+\interp{The two leading decomposed pathways, together accounting for roughly 87.5\% of total flux, pass through state 3. Intermediate microstates mostly have committors near 0.8--0.9, so the model predicts reaching B before returning to A after escape from A.}
+\limit{Fractions are approximate readings from the graph, for the decomposed net-flux network rather than direct trajectory frequencies. A lack of states with committor near 0.5 can reflect coarse discretisation. Source-state sampling is weak, and pathway confidence intervals were not estimated.}
+\stage{14 / STRUCTURAL INTERPRETATION}{Representative backbone structures}
+\plot{18}{0.97}{0.62}
+\captext{Figure 18. Representative N--C$\alpha$--C backbone traces, aligned to macrostate 3 on the same spatial scale. Circles indicate C$\alpha$ positions.}
+For each hard macrostate, choose its microstate with the highest stationary population, then select the actual training frame closest to that microstate centre in four-dimensional tICA space. Export the atom coordinates as a PDB and align representative backbones using a Kabsch rotation.
+\interp{The representative conformations are structurally distinct: state 1 is relatively extended, states 0 and 2 exhibit different bent backbone arrangements, and state 3 is comparatively compact. The visual comparison motivates residue-level torsion analysis.}
+\limit{One frame per macrostate is a visual representative, not an ensemble average, folding-state assignment, or evidence of global compactness for every member. The selection rule favours the highest-population microstate and may underrepresent intrastate heterogeneity.}
+\stage{15 / RESIDUE-LEVEL CONFORMATIONS}{The kinetic states have molecular signatures}
+\plot{19}{1}{0.53}
+\captext{Figure 19. Conditional MSM-reweighted Ramachandran distributions for LEU2, ALA3 and LEU4 (rows) across the four final macrostates (columns). Each panel is normalised within its macrostate.}
+\interp{The dominant positive-$\phi$ region differs among states. States 0 and 1 favour positive ALA3 $\phi$; state 0 also favours positive LEU2 $\phi$. State 2 predominantly occupies positive LEU4 $\phi$. The dominant state 3 mostly occupies the negative-$\phi$ regions.}
+\limit{These are marginal distributions, and normalisation removes the difference in overall state population. Torsions were used as the MSM input, so these plots give physical interpretation, not independent validation. Terminal-residue torsions were not included in this comparison.}
+\stage{16 / JOINT CONFORMATIONS}{Four states match four torsional patterns}
+\plot{20}{1}{0.30}
+\captext{Figure 20. Joint probabilities of the signs of $\phi$ for LEU2, ALA3 and LEU4, conditional on the macrostate.}
+\begin{center}
+\begin{tabular}{lccccr}
+\toprule
+Macrostate & LEU2 & ALA3 & LEU4 & Pattern & Conditional (\%)\\
+\midrule
+0 & $+$ & $+$ & $-$ & $++-$ & 100.0\\
+1 & $-$ & $+$ & $-$ & $-+-$ & 97.2\\
+2 & $-$ & $-$ & $+$ & $--+$ & 99.8\\
+3 & $-$ & $-$ & $-$ & $---$ & 97.8\\
+\bottomrule
+\end{tabular}
+\end{center}
+\interp{The four learned macrostates have nearly unique torsional signatures. A possible molecular interpretation of the dominant 0-to-2 net-flux route is $++-\to---\to--+$: LEU2 and ALA3 change their preferred regions before the LEU4-positive state is reached. The second major route includes state 1.}
+\limit{A sign classification is an intentionally simple description of the angle, not a full secondary-structure assignment. A macrostate sequence does not establish the order or simultaneity of individual torsion flips along real reactive trajectories. The 100\% value is a conditional estimate within the sampled rare state, not certainty for all configurations.}
+\lead{Overall conclusion}
+The workflow identifies interpretable conformational states and demonstrates a practical route from MD trajectories to state populations, kinetics and transition networks. The major basin is well represented, but sparse rare-state transitions and imperfect independent CK results constrain quantitative predictions. Future work should increase independent rare-state sampling, repeat the full model-selection procedure in bootstrap or cross-validation, assess sensitivity to clustering and lag, and propagate uncertainty to MFPTs and TPT.
+\stage{REFERENCES / REPRODUCIBILITY}{Methods and data provenance}
+\small
+\begin{enumerate}
+\item mdshare pentapeptide dataset. Simulation details and trajectory download. \url{https://markovmodel.github.io/mdshare/pentapeptide/}.
+\item M. K. Scherer et al. PyEMMA 2: A Software Package for Estimation, Validation, and Analysis of Markov Models. \textit{J. Chem. Theory Comput.} 11, 5525--5542 (2015). \href{https://doi.org/10.1021/acs.jctc.5b00743}{doi:10.1021/acs.jctc.5b00743}.
+\item H. Wu and F. No\'{e}. Variational approach for learning Markov processes from time series data. \textit{J. Nonlinear Sci.} (2020). \url{https://arxiv.org/abs/1707.04659}.
+\item M. Hoffmann et al. Deeptime: a Python library for machine learning dynamical models from time series data. \textit{Mach. Learn.: Sci. Technol.} (2022). \href{https://doi.org/10.1088/2632-2153/ac3de0}{doi:10.1088/2632-2153/ac3de0}.
+\item G. P\'{e}rez-Hern\'{a}ndez et al. Identification of slow molecular order parameters for Markov model construction. \textit{J. Chem. Phys.} (2013). \url{https://arxiv.org/abs/1302.6614}.
+\item J.-H. Prinz et al. Markov models of molecular kinetics: generation and validation. \textit{J. Chem. Phys.} 134, 174105 (2011). \href{https://doi.org/10.1063/1.3565032}{doi:10.1063/1.3565032}.
+\item F. No\'{e} et al. Constructing the equilibrium ensemble of folding pathways from short off-equilibrium simulations. \textit{PNAS} 106, 19011--19016 (2009). \href{https://doi.org/10.1073/pnas.0905466106}{doi:10.1073/pnas.0905466106}.
+\item P. Deuflhard and M. Weber. Robust Perron cluster analysis in conformation dynamics. \textit{Linear Algebra Appl.} (2005). \url{https://www.sciencedirect.com/science/article/pii/S0024379504004689}.
+\end{enumerate}
+\normalsize
+\lead{Equation attribution}
+The VAMP, tICA, implied-timescale, CK and TPT expressions are standard formulations from the cited methods, written in the notation of this report. The total-variation metric, conditional hard-state populations, histogram weighting and free-energy differences are explicit analysis definitions or direct statistical-mechanical consequences, applied to the supplied notebook outputs. The path grouping and representative-frame selection are project-specific analysis choices.
+\lead{Reproduction and repository contents}
+The accompanying repository package contains this LaTeX source, figures, an editable presentation, a compiled PDF, and CSV summaries of the reported results. The original executed Jupyter notebook and package version lockfile are not part of the supplied inputs; the README records the workflow settings and how to add the notebook. The raw MD trajectories are available from the cited source and are not redistributed here.
+\end{document}
